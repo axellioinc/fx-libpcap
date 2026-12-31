@@ -16,3 +16,10 @@ make
 sudo make install
 sudo ldconfig
 ```
+
+### Testing the shared memory rings
+```
+cd libpcap
+make testprogs
+unshare --user --map-root-user --ipc testprogs/axellioringtest
+```

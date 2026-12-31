@@ -661,6 +661,28 @@ out:
 }
 
 /**
+ * Give the producer back the buffer whose last packet the previous read handed
+ * out. pcap_next_ex() returns a pointer into the buffer, which its caller may
+ * use until the next call, so the buffer must not be released any earlier: when
+ * the ring is full the producer fills it again at once. A buffer that is taken
+ * but not released has GetSegmentOffset equal to its Length.
+ *
+ * @return 1 - A buffer was released, 0 - There was none to release
+ */
+static int
+ax_release_buffer( struct axrecvRing *PRing ) {
+    if ((PRing->Get < PRing->Put) && (PRing->GetSegmentOffset > 0) &&
+      (PRing->GetSegmentOffset ==
+        PRing->Data[ PRing->Get % AXRECV_NUM_BUFFERS ].Length)) {
+        PRing->GetSegmentOffset = 0;
+        PRing->Get++;
+        cl_flush( &PRing->Get );
+        return( 1 );
+    }
+    return( 0 );
+}
+
+/**
  * This routine is called by the libpcap to read some number of packets. Each
  * packet is read from the shared memory and passed to libpcap via the PCb
  * callback if the BPF filter passes the frame.
@@ -728,6 +750,13 @@ ax_read(pcap_t *PPcap, int MaxNumPackets, pcap_handler PCb,
             return( PCAP_ERROR_BREAK );
         }
 
+        // The caller is done with the packet from before. If that was the last
+        // one, return without waiting: a caller that uses the selectable fd
+        // was only woken up to release the buffer.
+        if (ax_release_buffer(pRing) && (pRing->Get == pRing->Put)) {
+            break;
+        }
+
         // Try to read data from the ring. The timeoutNs is already setup for
         // blocking and non blocking modes.
         if (ax_get_wait( PPcap, timeoutNs ) == 0) {
@@ -779,15 +808,13 @@ ax_read(pcap_t *PPcap, int MaxNumPackets, pcap_handler PCb,
                 pAx->PacketsDropped++;
             }
 
-            /* Consume the packet from the ring now that we are done with it */
+            /* Consume the packet from the ring. The caller may still use it,
+             * so if it is the last one of the buffer then the next read
+             * releases the buffer.
+             */
             totalPackets++;
             pRing->GetPackets++;
             pRing->GetSegmentOffset+=sizeof(*pAxPcapHdr) + pAxPcapHdr->incl_len;
-            if (pRing->GetSegmentOffset >= pData->Length) {
-                pRing->GetSegmentOffset = 0;
-                pRing->Get++;
-                cl_flush( &pRing->Get );
-            }
         }
     }
     if(pAx->pipe_worker && pRing->Get==pRing->Put && pAx->pipe_avail) {
@@ -894,6 +921,9 @@ ax_close( pcap_t *PPcap ) {
             pAx->pipe_worker=0;
         }
 
+        if (pAx->PRing) {
+            (void)ax_release_buffer(pAx->PRing);
+        }
         (void)shmdt( pAx->shared_memory );
         pAx->shared_memory = NULL;
         pAx->PRing=NULL;

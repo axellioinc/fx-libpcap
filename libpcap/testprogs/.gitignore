@@ -3,6 +3,7 @@ Makefile
 *.dSYM
 *.o
 valgrindtest
+axellioringtest
 capturetest
 can_set_rfmon_test
 filtertest

@@ -79,6 +79,7 @@ INSTALL_DATA = @INSTALL_DATA@
 	$(CC) $(FULL_CFLAGS) -c $(srcdir)/$*.c
 
 SRC = @VALGRINDTEST_SRC@ \
+	axellioringtest.c \
 	capturetest.c \
 	can_set_rfmon_test.c \
 	filtertest.c \
@@ -114,6 +115,9 @@ opentest: $(srcdir)/opentest.c ../libpcap.a
 
 reactivatetest: $(srcdir)/reactivatetest.c ../libpcap.a
 	$(CC) $(FULL_CFLAGS) -I. -L. -o reactivatetest $(srcdir)/reactivatetest.c ../libpcap.a $(LIBS)
+
+axellioringtest: $(srcdir)/axellioringtest.c ../libpcap.a
+	$(CC) $(FULL_CFLAGS) -I. -L. -o axellioringtest $(srcdir)/axellioringtest.c ../libpcap.a $(LIBS)
 
 selpolltest: $(srcdir)/selpolltest.c ../libpcap.a
 	$(CC) $(FULL_CFLAGS) -I. -L. -o selpolltest $(srcdir)/selpolltest.c ../libpcap.a $(LIBS)
