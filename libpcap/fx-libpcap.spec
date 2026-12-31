@@ -4,7 +4,7 @@
 
 Name:		fx-libpcap
 Version:	_VERSION_
-Release:	4%{?dist}
+Release:	5%{?dist}
 Summary:	Axellio PacketXpress libpcap integration
 
 License:	GPL
