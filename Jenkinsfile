@@ -83,6 +83,40 @@ pipeline {
             }
         }
 
+        stage('el10') {
+            environment {
+                PODMAN_IMAGE="containers.swlab.axellio.dom/fx-cap_build_rocky10:f87e322"
+                OS_PLATFORM="el10"
+            }
+            stages {
+                stage('Configure') {
+                    steps {
+                        sshagent(credentials: [env.SSH_CRED_ID]) {
+                            sh "podman pull --tls-verify=false $PODMAN_IMAGE"
+                        }
+                    }
+                }
+
+                stage('Clean') {
+                    steps {
+                        makeClean()
+                    }
+                }
+
+                stage('Build') {
+                    steps {
+                        makeBuild()
+                    }
+                }
+
+		stage('Archive') {
+		    steps {
+			archiveRpm()
+		    }
+		}
+            }
+        }
+
         stage('alpine') {
             environment {
                 PODMAN_IMAGE="containers.swlab.axellio.dom/fx-cap_build_alpine320:56cb22b"
